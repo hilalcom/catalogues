@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>لوحة تحكم العروض</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a shop-owner's back office — quick, clear, Darija-friendly.
+   IDEA: the leaflet board behind a supermarket counter; each catalogue is a pinned leaflet.
+   COLOUR: BIM red as the band, white work surface, ink text; green for "live", amber for "old".
+   TYPE: Cairo for everything (Arabic + Latin). LAYOUT: one column on phones, two above 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f8,#0f1115);--card:light-dark(#fff,#181b22);--ink:light-dark(#1b1d2a,#eef0f6);--mut:light-dark(#6e7287,#9aa0b4);--line:light-dark(#e6e8ef,#2a2f3a);--red:#e30613;--red2:#a3000c;--ok:#16a34a;--warn:#d97706}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Cairo,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;font-size:16px}
+.btn{border:0;border-radius:14px;padding:12px 18px;min-height:46px;font-weight:800;cursor:pointer;background:var(--red);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}.btn.small{min-height:38px;padding:6px 12px;font-size:14px}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #ffb020;outline-offset:2px}
+input,select,textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--card);color:var(--ink)}
+label{display:block;font-weight:600;margin:12px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
+.mut{color:var(--mut);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:linear-gradient(135deg,#ff3b3b,var(--red) 45%,var(--red2));color:#fff;padding:22px max(5vw,16px) 0}
+header h1{margin:0;font-size:clamp(24px,5vw,34px);line-height:1.15}
+header p{margin:4px 0 16px;opacity:.9}
+nav{display:flex;gap:6px;overflow-x:auto}
+nav button{flex:none;border:0;background:rgba(255,255,255,.16);color:#fff;font-weight:800;padding:10px 16px;border-radius:14px 14px 0 0;min-height:44px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--bg);color:var(--red)}
+main{padding:20px max(5vw,16px) 60px;max-width:1240px;margin:auto}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid.two{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+#toast{position:fixed;inset-inline:16px;bottom:16px;max-width:520px;margin:auto;background:#1b1d2a;color:#fff;padding:12px 16px;border-radius:14px;display:none;z-index:9}
+</style>
+<header>
+  <h1>لوحة تحكم «عروض وتخفيضات المغرب»</h1>
+  <p>زيد الكتالوجات، صيفط الإشعارات، وشوف شحال كيتشافو العروض.</p>
+  <nav role="tablist">
+    <button role="tab" data-v="cats" aria-selected="true">الكتالوجات</button>
+    <button role="tab" data-v="notif" aria-selected="false">الإشعارات</button>
+    <button role="tab" data-v="stats" aria-selected="false">الإحصائيات</button>
+    <button role="tab" data-v="setup" aria-selected="false">الإعدادات</button>
+  </nav>
+</header>
+<div id="toast" role="status"></div>
+<main>
+
+<style>
+.drop{border:2px dashed var(--line);border-radius:16px;padding:18px;text-align:center;cursor:pointer}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:10px}
+.th{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);aspect-ratio:3/4;background:#0001}
+.th img{width:100%;height:100%;object-fit:cover}
+.th b{position:absolute;top:4px;inset-inline-start:4px;background:var(--red);color:#fff;border-radius:8px;padding:0 7px;font-size:13px}
+.th .tools{position:absolute;bottom:0;inset-inline:0;display:flex;justify-content:space-between;background:#000a}
+.th .tools button{border:0;background:none;color:#fff;font-size:18px;width:30px;height:30px;cursor:pointer}
+.store{margin-top:18px}.store h3{margin:0 0 8px;display:flex;gap:8px;align-items:center}
+.leaf{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.leaf .t{flex:1}.leaf .t strong{display:block}
+.pill{font-size:13px;font-weight:800;padding:2px 10px;border-radius:99px;white-space:nowrap}
+.live{background:#16a34a22;color:var(--ok)}.old{background:#d9770622;color:var(--warn)}
+.empty{padding:24px;text-align:center;color:var(--mut)}
+</style>
+<section id="v-cats" class="grid two">
+  <form id="catForm" class="card">
+    <h2 style="margin:0">زيد كتالوج جديد</h2>
+    <p class="mut">الصور كيتصغرو أوتوماتيكيا وكيتطلعو للريبو. التطبيق كيبينهم فدقايق.</p>
+    <label for="cStore">المتجر</label>
+    <select id="cStore"></select>
+    <label for="cTitle">العنوان</label>
+    <input id="cTitle" required maxlength="60" placeholder="مثلا: عروض الجمعة" autocomplete="off">
+    <label for="cDate">تاريخ بداية العرض</label>
+    <input id="cDate" type="date" required>
+    <label>الصفحات (بالترتيب)</label>
+    <div class="drop" id="drop" tabindex="0">📄 ضغط هنا باش تختار الصور، ولا جرهم لهنا
+      <input id="cFiles" type="file" accept="image/*" multiple hidden>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+    <p class="mut" id="catHint">بيم ومرجان: الكتالوجات اللي كتزيد هنا كيبانو قبل ديال الموقع الرسمي، باش إلا ما طلعوش بوحدهم يكونو احتياط.</p>
+    <button class="btn" id="cSend" style="width:100%;margin-top:8px">نشر الكتالوج</button>
+  </form>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h2 style="margin:0">الكتالوجات المنشورة</h2>
+      <button class="btn ghost small" id="cReload">↻ تحديث</button>
+    </div>
+    <p class="mut">التطبيق كيبين آخر 4 لكل متجر، وكيخبي اللي فاتو عليهم 21 يوم.</p>
+    <div id="catList"><div class="empty">زيد الـ Token فالإعدادات باش تبان الليستة.</div></div>
+  </div>
+</section>
+
+<style>
+.nrow{padding:12px 0;border-top:1px solid var(--line)}.nrow strong{display:block}
+.nums{display:flex;gap:14px;font-size:14px;color:var(--mut);margin-top:4px;flex-wrap:wrap}
+.preview{background:#1b1d2a;color:#fff;border-radius:16px;padding:12px 14px;margin-top:12px;display:flex;gap:10px}
+.preview i{font-style:normal;background:var(--red);border-radius:8px;width:32px;height:32px;display:grid;place-items:center;flex:none}
+</style>
+<section id="v-notif" class="grid two" hidden>
+  <form id="nForm" class="card">
+    <h2 style="margin:0">صيفط إشعار لكاع المستعملين</h2>
+    <label for="nTitle">العنوان</label>
+    <input id="nTitle" required maxlength="60" placeholder="🔥 عروض بيم الجديدة وصلات">
+    <label for="nBody">الرسالة</label>
+    <textarea id="nBody" required maxlength="240" rows="3" placeholder="دخل شوف كتالوج الجمعة قبل ما يسالي"></textarea>
+    <label for="nStore">ملي يضغط عليه يحل…</label>
+    <select id="nStore"><option value="">الصفحة الرئيسية</option></select>
+    <div class="preview" aria-hidden="true"><i>🛒</i><div><strong id="pT">العنوان</strong><div id="pB" style="opacity:.85;font-size:14px">الرسالة</div></div></div>
+    <p class="mut">كيوصل للتيليفونات اللي فيهم النسخة 13.1 ولا أحدث: ديريكت ملي كيحلو التطبيق، ولا فظرف 3 ساعات تقريبا فالخلفية. ما كيتعاودش، وما كيبانش إلا فات عليه 3 أيام. ما تصيفطش بزاف باش ما تزعجش الناس.</p>
+    <button class="btn" id="nSend" style="width:100%">صيفط الإشعار</button>
+  </form>
+  <div class="card">
+    <h2 style="margin:0">الإشعارات اللي تصيفطو</h2>
+    <div id="nList"><div class="empty">ما كاين حتى إشعار.</div></div>
+  </div>
+</section>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi b{display:block;font-size:clamp(26px,6vw,38px);line-height:1.1}
+.bars .row{display:grid;grid-template-columns:92px minmax(0,1fr) 56px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.bar{height:14px;border-radius:7px;background:var(--red)}.bar.g{background:#2f5bff}
+.num{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+</style>
+<section id="v-stats" class="grid" hidden>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+    <h2 style="margin:0" id="sHead">الإحصائيات</h2>
+    <button class="btn ghost small" id="sReload">↻ تحديث</button>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid two">
+    <div class="card"><h3 style="margin-top:0">التيليفونات اللي حلو التطبيق (آخر 14 يوم)</h3><div class="bars" id="dau"></div></div>
+    <div class="card"><h3 style="margin-top:0">شحال من مرة تحل كل متجر</h3><div class="bars" id="stores"></div></div>
+  </div>
+  <div class="card"><h3 style="margin-top:0">الكتالوجات اللي زدتي (شحال من مرة تحلو)</h3><div class="bars" id="cats"></div></div>
+  <p class="mut">العدادات مجهولة الهوية (+1 فقط، بلا حتى معلومة شخصية) وكتبدا تحسب من النسخة 13.1. الأرقام الرسمية ديال التثبيتات كاينين فـ Play Console.</p>
+</section>
+
+<section id="v-setup" class="grid two" hidden>
+  <form id="sForm" class="card">
+    <h2 style="margin:0">ربط اللوحة بـ GitHub</h2>
+    <label for="sRepo">الريبو</label>
+    <input id="sRepo" dir="ltr" value="hilalcom/catalogues">
+    <label for="sTok">GitHub Token (fine-grained)</label>
+    <input id="sTok" dir="ltr" type="password" autocomplete="off" placeholder="github_pat_…">
+    <p class="mut">الـ Token كيتحفظ غير فهاد المتصفح ديالك. ما تعطيه لحتى واحد.</p>
+    <button class="btn" style="width:100%">حفظ وتجربة الاتصال</button>
+    <p id="sState" class="mut"></p>
+  </form>
+  <div class="card">
+    <h3 style="margin-top:0">كيفاش تصاوب الـ Token (مرة وحدة)</h3>
+    <ol>
+      <li>حل <a href="https://github.com/settings/personal-access-tokens/new">github.com/settings/personal-access-tokens/new</a></li>
+      <li>Token name: <b>dashboard</b> — Expiration: <b>1 year</b></li>
+      <li>Repository access: <b>Only select repositories</b> ← <b>catalogues</b></li>
+      <li>Permissions ← Repository permissions ← <b>Contents: Read and write</b></li>
+      <li>Generate token، نسخو ولصقو هنا.</li>
+    </ol>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const STORES=[["bim","بيم","BIM"],["marjane","مرجان","Marjane"],["kazyon","كازيون","Kazyon"],["carrefour","كارفور","Carrefour"],["supeco","سوبيكو","Supeco"],["aswak","أسواق السلام","Aswak"],["atacadao","أتاكاداو","Atacadao"]];
+const NS="bimma-offers-ma", API="https://api.github.com";
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store=(k,v)=>{try{v===undefined?void 0:localStorage.setItem(k,v);return localStorage.getItem(k)}catch(e){return null}};
+let cfg={repo:store("repo")||"hilalcom/catalogues",tok:store("tok")||""};
+const toast=(m,ms=3500)=>{const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms)};
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const name=id=>(STORES.find(s=>s[0]===id)||[id,id])[1];
+
+// ------------------------------------------------------------ tabs
+const show=v=>{document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===v));
+  ["cats","notif","stats","setup"].forEach(x=>$("#v-"+x).hidden=x!==v);
+  if(v==="stats")loadStats(); if(v==="notif")loadNotices();};
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+// ------------------------------------------------------------ GitHub
+async function gh(path,opt={}){
+  if(!cfg.tok)throw new Error("زيد الـ Token فالإعدادات أولا");
+  const r=await fetch(API+path,{...opt,headers:{Authorization:"Bearer "+cfg.tok,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",...(opt.body?{"Content-Type":"application/json"}:{})}});
+  if(r.status===404&&opt.allow404)return null;
+  if(!r.ok){const t=await r.text();throw new Error(r.status===401?"الـ Token غالط ولا سالا":r.status===403?"الـ Token ما عندوش صلاحية Contents: write":"GitHub "+r.status+": "+t.slice(0,120))}
+  return r.status===204?null:r.json();
+}
+const b64utf8=s=>btoa(unescape(encodeURIComponent(s)));
+const unb64utf8=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,""))));
+async function head(){const ref=await gh(`/repos/${cfg.repo}/git/ref/heads/main`);const c=await gh(`/repos/${cfg.repo}/git/commits/${ref.object.sha}`);return{commit:ref.object.sha,tree:c.tree.sha}}
+async function commitTree(entries,msg){
+  const h=await head();
+  const t=await gh(`/repos/${cfg.repo}/git/trees`,{method:"POST",body:JSON.stringify({base_tree:h.tree,tree:entries})});
+  const c=await gh(`/repos/${cfg.repo}/git/commits`,{method:"POST",body:JSON.stringify({message:msg,tree:t.sha,parents:[h.commit]})});
+  await gh(`/repos/${cfg.repo}/git/refs/heads/main`,{method:"PATCH",body:JSON.stringify({sha:c.sha})});
+}
+
+// ------------------------------------------------------------ CRC32 (same as the app's java.util.zip.CRC32 on UTF-8)
+const CT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc=s=>{let c=0xFFFFFFFF;for(const b of new TextEncoder().encode(s))c=CT[(c^b)&255]^(c>>>8);return((c^0xFFFFFFFF)>>>0).toString(16)};
+
+// ------------------------------------------------------------ counters (Abacus)
+async function count(key){try{const r=await fetch(`https://abacus.jasoncameron.dev/get/${NS}/${key}`);if(!r.ok)return 0;return(await r.json()).value||0}catch(e){return 0}}
+async function counts(keys){const out={};let i=0;const work=async()=>{while(i<keys.length){const k=keys[i++];out[k]=await count(k)}};await Promise.all([...Array(6)].map(work));return out}
+const safe=s=>s.toLowerCase().replace(/[^a-z0-9-]/g,"-").slice(0,48);
+
+// ------------------------------------------------------------ catalogues
+const sel=$("#cStore");sel.innerHTML=STORES.map(s=>`<option value="${s[0]}">${s[1]} — ${s[2]}</option>`).join("");
+$("#nStore").innerHTML+=STORES.map(s=>`<option value="${s[2]}">كتالوجات ${s[1]}</option>`).join("");
+$("#cDate").value=today();
+let pages=[];
+const drawThumbs=()=>{$("#thumbs").innerHTML=pages.map((p,i)=>`<div class="th"><img src="${p.url}" alt="صفحة ${i+1}"><b>${i+1}</b><div class="tools"><button type="button" data-a="up" data-i="${i}" aria-label="قدم">⬆</button><button type="button" data-a="rm" data-i="${i}" aria-label="حيد">✕</button><button type="button" data-a="down" data-i="${i}" aria-label="أخر">⬇</button></div></div>`).join("")};
+$("#thumbs").onclick=e=>{const b=e.target.closest("button");if(!b)return;const i=+b.dataset.i;
+  if(b.dataset.a==="rm")pages.splice(i,1);else{const j=b.dataset.a==="up"?i-1:i+1;if(j<0||j>=pages.length)return;[pages[i],pages[j]]=[pages[j],pages[i]]}drawThumbs()};
+async function shrink(file){
+  const img=await createImageBitmap(file);const k=Math.min(1,1600/Math.max(img.width,img.height));
+  const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.84));
+  return{blob,url:URL.createObjectURL(blob)};
+}
+const addFiles=async fl=>{for(const f of [...fl].filter(f=>f.type.startsWith("image/")).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}))){try{pages.push(await shrink(f))}catch(e){toast("ما قدرتش نقرا "+f.name)}}drawThumbs()};
+$("#drop").onclick=()=>$("#cFiles").click();
+$("#drop").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("#cFiles").click()}};
+$("#cFiles").onchange=e=>{addFiles(e.target.files);e.target.value=""};
+$("#drop").ondragover=e=>e.preventDefault();$("#drop").ondrop=e=>{e.preventDefault();addFiles(e.dataTransfer.files)};
+const toB64=blob=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.readAsDataURL(blob)});
+
+$("#catForm").onsubmit=async e=>{
+  e.preventDefault();const btn=$("#cSend");
+  const st=sel.value,title=$("#cTitle").value.trim().replace(/[\/\\]/g,"-"),date=$("#cDate").value;
+  if(!title||!date)return toast("عمر العنوان والتاريخ");if(!pages.length)return toast("زيد على الأقل صورة وحدة");
+  btn.disabled=true;
+  try{
+    const folder=`${st}/${date} ${title}`,entries=[];
+    for(let i=0;i<pages.length;i++){btn.textContent=`كنطلع الصفحة ${i+1}/${pages.length}…`;
+      const b=await gh(`/repos/${cfg.repo}/git/blobs`,{method:"POST",body:JSON.stringify({content:await toB64(pages[i].blob),encoding:"base64"})});
+      entries.push({path:`${folder}/${i+1}.jpg`,mode:"100644",type:"blob",sha:b.sha})}
+    btn.textContent="كننشر…";await commitTree(entries,`كتالوج ${name(st)}: ${title}`);
+    toast("✅ تنشر! كيبان فالتطبيق خلال دقائق");pages=[];drawThumbs();$("#cTitle").value="";loadCats();
+  }catch(err){toast("❌ "+err.message,6000)}
+  btn.disabled=false;btn.textContent="نشر الكتالوج";
+};
+
+let tree=[];
+async function loadCats(){
+  const box=$("#catList");if(!cfg.tok)return;box.innerHTML='<div class="empty">كنجيب الليستة…</div>';
+  try{
+    const t=await gh(`/repos/${cfg.repo}/git/trees/main?recursive=1`);tree=t.tree.filter(x=>x.type==="blob");
+    const groups={};
+    for(const f of tree){const p=f.path.split("/");if(p.length!==3||!/\.(jpe?g|png|webp)$/i.test(p[2]))continue;const k=p[0]+"/"+p[1];(groups[k]=groups[k]||{store:p[0],name:p[1],files:[]}).files.push(f.path)}
+    const list=Object.values(groups);
+    if(!list.length){box.innerHTML='<div class="empty">ما كاين حتى كتالوج. زيد الأول من الفورم.</div>';return}
+    const keys=list.map(g=>`cat-${g.store}-${crc(g.name.replace(/^\d{4}-\d{1,2}-\d{1,2}\s*/,"").trim())}`);
+    const views=await counts(keys);
+    const now=new Date(today());
+    box.innerHTML=STORES.map(([id,ar])=>{const gs=list.filter(g=>g.store===id).sort((a,b)=>b.name.localeCompare(a.name));if(!gs.length)return"";
+      return `<div class="store"><h3>${esc(ar)} <span class="mut">(${gs.length})</span></h3>`+gs.map(g=>{
+        const m=g.name.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s*(.*)$/);const d=m?new Date(+m[1],m[2]-1,+m[3]):null;const age=d?Math.round((now-d)/864e5):0;
+        const title=m?m[4]:g.name;const key=`cat-${g.store}-${crc(title)}`;
+        return `<div class="leaf"><div class="t"><strong>${esc(title)}</strong><span class="mut">${esc(m?m[1]+"-"+m[2]+"-"+m[3]:"")} · ${g.files.length} صفحات · 👁 ${views[key]||0}</span></div>
+          <span class="pill ${age>21?"old":"live"}">${age>21?"مخبي (قديم)":"ظاهر"}</span>
+          <button class="btn ghost small" data-del="${esc(g.store+"/"+g.name)}">حذف</button></div>`}).join("")+"</div>"}).join("");
+  }catch(err){box.innerHTML=`<div class="empty">❌ ${esc(err.message)}</div>`}
+}
+$("#catList").onclick=async e=>{const b=e.target.closest("[data-del]");if(!b)return;
+  if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="متأكد؟ ضغط مرة أخرى";setTimeout(()=>{b.dataset.sure="";b.textContent="حذف"},4000);return}
+  b.disabled=true;const folder=b.dataset.del;
+  try{await commitTree(tree.filter(f=>f.path.startsWith(folder+"/")).map(f=>({path:f.path,mode:"100644",type:"blob",sha:null})),"حذف كتالوج: "+folder);toast("تحذف");loadCats()}
+  catch(err){toast("❌ "+err.message,6000);b.disabled=false}};
+$("#cReload").onclick=loadCats;
+
+// ------------------------------------------------------------ notifications
+["#nTitle","#nBody"].forEach(s=>$(s).oninput=()=>{$("#pT").textContent=$("#nTitle").value||"العنوان";$("#pB").textContent=$("#nBody").value||"الرسالة"});
+async function readNotices(){const f=await gh(`/repos/${cfg.repo}/contents/notices.json`,{allow404:true});
+  if(!f)return{sha:null,list:[]};try{return{sha:f.sha,list:JSON.parse(unb64utf8(f.content)).notices||[]}}catch(e){return{sha:f.sha,list:[]}}}
+async function writeNotices(list,sha,msg){await gh(`/repos/${cfg.repo}/contents/notices.json`,{method:"PUT",body:JSON.stringify({message:msg,content:b64utf8(JSON.stringify({notices:list},null,1)),...(sha?{sha}:{})})})}
+async function loadNotices(){
+  const box=$("#nList");if(!cfg.tok)return;box.innerHTML='<div class="empty">كنجيب…</div>';
+  try{const {list}=await readNotices();if(!list.length){box.innerHTML='<div class="empty">ما كاين حتى إشعار.</div>';return}
+    const c=await counts(list.flatMap(n=>["notice-shown-"+safe(n.id),"notice-open-"+safe(n.id)]));
+    box.innerHTML=list.map(n=>`<div class="nrow"><strong>${esc(n.title)}</strong><div>${esc(n.body)}</div>
+      <div class="nums"><span>📅 ${esc((n.created||"").replace("T"," ").slice(0,16))}</span><span>📲 وصل لـ ${c["notice-shown-"+safe(n.id)]||0}</span><span>👆 ضغطو عليه ${c["notice-open-"+safe(n.id)]||0}</span>${n.store?`<span>➜ ${esc(n.store)}</span>`:""}</div>
+      <button class="btn ghost small" data-nrm="${esc(n.id)}" style="margin-top:6px">حيد</button></div>`).join("");
+  }catch(err){box.innerHTML=`<div class="empty">❌ ${esc(err.message)}</div>`}
+}
+$("#nForm").onsubmit=async e=>{e.preventDefault();const btn=$("#nSend");btn.disabled=true;btn.textContent="كنصيفط…";
+  try{const {sha,list}=await readNotices();const d=new Date();
+    const id="n"+d.toISOString().replace(/\D/g,"").slice(0,12);
+    list.unshift({id,title:$("#nTitle").value.trim(),body:$("#nBody").value.trim(),store:$("#nStore").value,created:d.toISOString().slice(0,19)+"Z"});
+    await writeNotices(list.slice(0,30),sha,"إشعار: "+$("#nTitle").value.trim());
+    toast("✅ تصيفط. غادي يوصل للناس ملي يحلو التطبيق ولا فظرف 3 ساعات");$("#nForm").reset();loadNotices();
+  }catch(err){toast("❌ "+err.message,6000)}btn.disabled=false;btn.textContent="صيفط الإشعار"};
+$("#nList").onclick=async e=>{const b=e.target.closest("[data-nrm]");if(!b)return;b.disabled=true;
+  try{const {sha,list}=await readNotices();await writeNotices(list.filter(n=>n.id!==b.dataset.nrm),sha,"حذف إشعار");loadNotices()}catch(err){toast("❌ "+err.message);b.disabled=false}};
+
+// ------------------------------------------------------------ stats
+const barRows=(rows,cls="")=>{const max=Math.max(1,...rows.map(r=>r[1]));return rows.map(([l,v])=>`<div class="row"><span>${esc(l)}</span><div class="bar ${cls}" style="width:${Math.max(2,v/max*100)}%"></div><span class="num">${v.toLocaleString("ar-MA")}</span></div>`).join("")};
+async function loadStats(){
+  $("#sHead").textContent="الإحصائيات — كنجيب الأرقام…";
+  const days=[...Array(14)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-i);return[d,d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")]});
+  const c=await counts([...days.map(d=>"dau-"+d[1]),...STORES.map(s=>"store-"+s[2].toLowerCase())]);
+  const dau=days.map(([d,k])=>[d.toLocaleDateString("ar-MA",{weekday:"short",day:"numeric"}),c["dau-"+k]||0]);
+  const tot=dau.reduce((a,r)=>a+r[1],0),last7=dau.slice(0,7).reduce((a,r)=>a+r[1],0),prev7=dau.slice(7).reduce((a,r)=>a+r[1],0);
+  const st=STORES.map(s=>[s[1],c["store-"+s[2].toLowerCase()]||0]).sort((a,b)=>b[1]-a[1]);
+  $("#kpis").innerHTML=[["اليوم",dau[0][1]],["آخر 7 أيام",last7,prev7?Math.round((last7-prev7)/prev7*100):null],["فتح المتاجر",st.reduce((a,r)=>a+r[1],0)],["أكثر متجر",st[0]&&st[0][1]?st[0][0]:"—"]]
+    .map(([l,v,ch])=>`<div class="card kpi"><span class="mut">${l}</span><b>${typeof v==="number"?v.toLocaleString("ar-MA"):esc(v)}</b>${ch==null?"":`<span class="mut">${ch>=0?"▲":"▼"} ${Math.abs(ch)}% على الأسبوع اللي قبل</span>`}</div>`).join("");
+  $("#dau").innerHTML=barRows(dau);$("#stores").innerHTML=barRows(st,"g");
+  if(cfg.tok&&!tree.length)await loadCats();
+  const groups=[...new Set(tree.map(f=>f.path.split("/")).filter(p=>p.length===3).map(p=>p[0]+"/"+p[1]))];
+  const ck=groups.map(g=>{const [s,n]=g.split("/");const t=n.replace(/^\d{4}-\d{1,2}-\d{1,2}\s*/,"").trim();return[name(s)+": "+t,`cat-${s}-${crc(t)}`]});
+  const cc=await counts(ck.map(x=>x[1]));
+  $("#cats").innerHTML=ck.length?barRows(ck.map(([l,k])=>[l,cc[k]||0]).sort((a,b)=>b[1]-a[1]).slice(0,15)):'<div class="empty">زيد الـ Token فالإعدادات باش تبان الكتالوجات.</div>';
+  $("#sHead").textContent="الإحصائيات";
+}
+$("#sReload").onclick=loadStats;
+
+// ------------------------------------------------------------ setup
+$("#sRepo").value=cfg.repo;$("#sTok").value=cfg.tok;
+$("#sForm").onsubmit=async e=>{e.preventDefault();cfg.repo=$("#sRepo").value.trim();cfg.tok=$("#sTok").value.trim();store("repo",cfg.repo);store("tok",cfg.tok);
+  $("#sState").textContent="كنجرب…";
+  try{const r=await gh(`/repos/${cfg.repo}`);$("#sState").textContent=r.permissions&&r.permissions.push?"✅ متصل، وعندك صلاحية الكتابة":"⚠️ متصل ولكن بلا صلاحية الكتابة: زيد Contents: Read and write";loadCats()}
+  catch(err){$("#sState").textContent="❌ "+err.message}};
+
+if(cfg.tok)loadCats();else show("setup");
+}
+</script>
+</body>
+</html>
