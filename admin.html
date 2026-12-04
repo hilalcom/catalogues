@@ -63,7 +63,7 @@ main{padding:20px max(5vw,16px) 60px;max-width:1240px;margin:auto}
 .th .tools{position:absolute;bottom:0;inset-inline:0;display:flex;justify-content:space-between;background:#000a}
 .th .tools button{border:0;background:none;color:#fff;font-size:18px;width:30px;height:30px;cursor:pointer}
 .store{margin-top:18px}.store h3{margin:0 0 8px;display:flex;gap:8px;align-items:center}
-.leaf{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.leaf{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}
 .leaf .t{flex:1}.leaf .t strong{display:block}
 .pill{font-size:13px;font-weight:800;padding:2px 10px;border-radius:99px;white-space:nowrap}
 .live{background:#16a34a22;color:var(--ok)}.old{background:#d9770622;color:var(--warn)}
@@ -76,7 +76,7 @@ main{padding:20px max(5vw,16px) 60px;max-width:1240px;margin:auto}
 <section id="v-cats" class="grid two">
   <div id="alerts" style="grid-column:1/-1;display:none"></div>
   <form id="catForm" class="card">
-    <h2 style="margin:0">زيد كتالوج جديد</h2>
+    <h2 style="margin:0" id="cHead">زيد كتالوج جديد</h2>
     <p class="mut">الصور كيتصغرو أوتوماتيكيا وكيتطلعو للريبو. التطبيق كيبينهم فدقايق.</p>
     <label for="cStore">المتجر</label>
     <select id="cStore"></select>
@@ -91,6 +91,7 @@ main{padding:20px max(5vw,16px) 60px;max-width:1240px;margin:auto}
     <div class="thumbs" id="thumbs"></div>
     <p class="mut" id="catHint">بيم ومرجان: الكتالوجات اللي كتزيد هنا كيبانو قبل ديال الموقع الرسمي، باش إلا ما طلعوش بوحدهم يكونو احتياط.</p>
     <button class="btn" id="cSend" style="width:100%;margin-top:8px">نشر الكتالوج</button>
+    <button type="button" class="btn ghost" id="cCancel" style="width:100%;margin-top:8px" hidden>إلغاء التعديل</button>
   </form>
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -243,20 +244,44 @@ $("#cFiles").onchange=e=>{addFiles(e.target.files);e.target.value=""};
 $("#drop").ondragover=e=>e.preventDefault();$("#drop").ondrop=e=>{e.preventDefault();addFiles(e.dataTransfer.files)};
 const toB64=blob=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.readAsDataURL(blob)});
 
+// ------------------------------------------------------------ edit an existing leaflet
+let editing=null;
+const raw=p=>`https://raw.githubusercontent.com/${cfg.repo}/main/`+p.split("/").map(encodeURIComponent).join("/");
+function startEdit(folder){
+  const [st,n]=folder.split("/");const m=n.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s*(.*)$/);
+  editing=folder;sel.value=st;
+  $("#cDate").value=m?`${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`:today();
+  $("#cTitle").value=m?m[4]:n;
+  pages=tree.filter(f=>f.path.startsWith(folder+"/")&&/\.(jpe?g|png|webp)$/i.test(f.path))
+    .sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true})).map(f=>({sha:f.sha,url:raw(f.path)}));
+  drawThumbs();
+  $("#cHead").textContent="تعديل الكتالوج";$("#cSend").textContent="حفظ التعديلات";$("#cCancel").hidden=false;
+  $("#catForm").scrollIntoView({behavior:"smooth"});
+  toast("بدل العنوان ولا التاريخ ولا المتجر، زيد ولا حيد ولا رتب الصفحات، ومن بعد «حفظ التعديلات»");
+}
+function stopEdit(){
+  editing=null;pages=[];drawThumbs();$("#cTitle").value="";$("#cDate").value=today();
+  $("#cHead").textContent="زيد كتالوج جديد";$("#cSend").textContent="نشر الكتالوج";$("#cCancel").hidden=true;
+}
+$("#cCancel").onclick=stopEdit;
+
 $("#catForm").onsubmit=async e=>{
   e.preventDefault();const btn=$("#cSend");
   const st=sel.value,title=$("#cTitle").value.trim().replace(/[\/\\]/g,"-"),date=$("#cDate").value;
   if(!date)return toast("اختار التاريخ");if(!pages.length)return toast("زيد على الأقل صورة وحدة");
   btn.disabled=true;
   try{
-    const folder=title?`${st}/${date} ${title}`:`${st}/${date}`,entries=[];
+    const folder=title?`${st}/${date} ${title}`:`${st}/${date}`,byPath=new Map();
+    // when editing: remove every picture of the old leaflet, then write the new list (same path wins)
+    if(editing)for(const f of tree.filter(f=>f.path.startsWith(editing+"/")))byPath.set(f.path,{path:f.path,mode:"100644",type:"blob",sha:null});
     for(let i=0;i<pages.length;i++){btn.textContent=`كنطلع الصفحة ${i+1}/${pages.length}…`;
-      const b=await gh(`/repos/${cfg.repo}/git/blobs`,{method:"POST",body:JSON.stringify({content:await toB64(pages[i].blob),encoding:"base64"})});
-      entries.push({path:`${folder}/${i+1}.jpg`,mode:"100644",type:"blob",sha:b.sha})}
-    btn.textContent="كننشر…";await commitTree(entries,`كتالوج ${name(st)}: ${title||date}`);
-    toast("✅ تنشر! كيبان فالتطبيق خلال دقائق");pages=[];drawThumbs();$("#cTitle").value="";loadCats();
+      const sha=pages[i].sha||(await gh(`/repos/${cfg.repo}/git/blobs`,{method:"POST",body:JSON.stringify({content:await toB64(pages[i].blob),encoding:"base64"})})).sha;
+      const path=`${folder}/${i+1}.jpg`;byPath.set(path,{path,mode:"100644",type:"blob",sha})}
+    btn.textContent=editing?"كنحفظ…":"كننشر…";
+    await commitTree([...byPath.values()],`${editing?"تعديل":"كتالوج"} ${name(st)}: ${title||date}`);
+    toast(editing?"✅ تحفظ التعديل! كيبان فالتطبيق خلال دقائق":"✅ تنشر! كيبان فالتطبيق خلال دقائق");stopEdit();loadCats();
   }catch(err){toast("❌ "+err.message,6000)}
-  btn.disabled=false;btn.textContent="نشر الكتالوج";
+  btn.disabled=false;btn.textContent=editing?"حفظ التعديلات":"نشر الكتالوج";
 };
 
 let tree=[];
@@ -277,10 +302,12 @@ async function loadCats(){
         const title=catTitle(g.name);const key=`cat-${g.store}-${crc(title)}`;
         return `<div class="leaf"><div class="t"><strong>${esc(title)}</strong><span class="mut">${esc(m?m[1]+"-"+m[2]+"-"+m[3]:"")} · ${g.files.length} صفحات · 👁 ${views[key]||0}</span></div>
           <span class="pill ${age>21?"old":"live"}">${age>21?"مخبي (قديم)":"ظاهر"}</span>
+          <button class="btn ghost small" data-edit="${esc(g.store+"/"+g.name)}">✏️ تعديل</button>
           <button class="btn ghost small" data-del="${esc(g.store+"/"+g.name)}">حذف</button></div>`}).join("")+"</div>"}).join("");
   }catch(err){box.innerHTML=`<div class="empty">❌ ${esc(err.message)}</div>`}
 }
-$("#catList").onclick=async e=>{const b=e.target.closest("[data-del]");if(!b)return;
+$("#catList").onclick=async e=>{const ed=e.target.closest("[data-edit]");if(ed){startEdit(ed.dataset.edit);return}
+  const b=e.target.closest("[data-del]");if(!b)return;
   if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="متأكد؟ ضغط مرة أخرى";setTimeout(()=>{b.dataset.sure="";b.textContent="حذف"},4000);return}
   b.disabled=true;const folder=b.dataset.del;
   try{await commitTree(tree.filter(f=>f.path.startsWith(folder+"/")).map(f=>({path:f.path,mode:"100644",type:"blob",sha:null})),"حذف كتالوج: "+folder);toast("تحذف");loadCats()}
