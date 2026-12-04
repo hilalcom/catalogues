@@ -80,11 +80,11 @@ main{padding:20px max(5vw,16px) 60px;max-width:1240px;margin:auto}
     <p class="mut">الصور كيتصغرو أوتوماتيكيا وكيتطلعو للريبو. التطبيق كيبينهم فدقايق.</p>
     <label for="cStore">المتجر</label>
     <select id="cStore"></select>
-    <label for="cTitle">العنوان</label>
-    <input id="cTitle" required maxlength="60" placeholder="مثلا: عروض الجمعة" autocomplete="off">
+    <label for="cTitle">العنوان <span class="mut">(اختياري)</span></label>
+    <input id="cTitle" maxlength="60" placeholder="إلا خليتيه خاوي: «عروض 5 دجنبر»" autocomplete="off">
     <label for="cDate">تاريخ بداية العرض</label>
     <input id="cDate" type="date" required>
-    <label>الصفحات (بالترتيب)</label>
+    <label>الصور <span class="mut">(كيترتبو بالسمية ديالهم: 1، 2، 3…)</span></label>
     <div class="drop" id="drop" tabindex="0">📄 ضغط هنا باش تختار الصور، ولا جرهم لهنا
       <input id="cFiles" type="file" accept="image/*" multiple hidden>
     </div>
@@ -217,6 +217,8 @@ const crc=s=>{let c=0xFFFFFFFF;for(const b of new TextEncoder().encode(s))c=CT[(
 // ------------------------------------------------------------ counters (Abacus)
 async function count(key){try{const r=await fetch(`https://abacus.jasoncameron.dev/get/${NS}/${key}`);if(!r.ok)return 0;return(await r.json()).value||0}catch(e){return 0}}
 async function counts(keys){const out={};let i=0;const work=async()=>{while(i<keys.length){const k=keys[i++];out[k]=await count(k)}};await Promise.all([...Array(6)].map(work));return out}
+const MONTHS=["يناير","فبراير","مارس","أبريل","ماي","يونيو","يوليوز","غشت","شتنبر","أكتوبر","نونبر","دجنبر"];
+const catTitle=n=>{const m=n.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s*(.*)$/);if(!m)return n;return m[4].trim()||`عروض ${+m[3]} ${MONTHS[+m[2]-1]}`};
 const safe=s=>s.toLowerCase().replace(/[^a-z0-9-]/g,"-").slice(0,48);
 
 // ------------------------------------------------------------ catalogues
@@ -244,14 +246,14 @@ const toB64=blob=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.r
 $("#catForm").onsubmit=async e=>{
   e.preventDefault();const btn=$("#cSend");
   const st=sel.value,title=$("#cTitle").value.trim().replace(/[\/\\]/g,"-"),date=$("#cDate").value;
-  if(!title||!date)return toast("عمر العنوان والتاريخ");if(!pages.length)return toast("زيد على الأقل صورة وحدة");
+  if(!date)return toast("اختار التاريخ");if(!pages.length)return toast("زيد على الأقل صورة وحدة");
   btn.disabled=true;
   try{
-    const folder=`${st}/${date} ${title}`,entries=[];
+    const folder=title?`${st}/${date} ${title}`:`${st}/${date}`,entries=[];
     for(let i=0;i<pages.length;i++){btn.textContent=`كنطلع الصفحة ${i+1}/${pages.length}…`;
       const b=await gh(`/repos/${cfg.repo}/git/blobs`,{method:"POST",body:JSON.stringify({content:await toB64(pages[i].blob),encoding:"base64"})});
       entries.push({path:`${folder}/${i+1}.jpg`,mode:"100644",type:"blob",sha:b.sha})}
-    btn.textContent="كننشر…";await commitTree(entries,`كتالوج ${name(st)}: ${title}`);
+    btn.textContent="كننشر…";await commitTree(entries,`كتالوج ${name(st)}: ${title||date}`);
     toast("✅ تنشر! كيبان فالتطبيق خلال دقائق");pages=[];drawThumbs();$("#cTitle").value="";loadCats();
   }catch(err){toast("❌ "+err.message,6000)}
   btn.disabled=false;btn.textContent="نشر الكتالوج";
@@ -266,13 +268,13 @@ async function loadCats(){
     for(const f of tree){const p=f.path.split("/");if(p.length!==3||!/\.(jpe?g|png|webp)$/i.test(p[2]))continue;const k=p[0]+"/"+p[1];(groups[k]=groups[k]||{store:p[0],name:p[1],files:[]}).files.push(f.path)}
     const list=Object.values(groups);
     if(!list.length){box.innerHTML='<div class="empty">ما كاين حتى كتالوج. زيد الأول من الفورم.</div>';return}
-    const keys=list.map(g=>`cat-${g.store}-${crc(g.name.replace(/^\d{4}-\d{1,2}-\d{1,2}\s*/,"").trim())}`);
+    const keys=list.map(g=>`cat-${g.store}-${crc(catTitle(g.name))}`);
     const views=await counts(keys);
     const now=new Date(today());
     box.innerHTML=STORES.map(([id,ar])=>{const gs=list.filter(g=>g.store===id).sort((a,b)=>b.name.localeCompare(a.name));if(!gs.length)return"";
       return `<div class="store"><h3>${esc(ar)} <span class="mut">(${gs.length})</span></h3>`+gs.map(g=>{
         const m=g.name.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s*(.*)$/);const d=m?new Date(+m[1],m[2]-1,+m[3]):null;const age=d?Math.round((now-d)/864e5):0;
-        const title=m?m[4]:g.name;const key=`cat-${g.store}-${crc(title)}`;
+        const title=catTitle(g.name);const key=`cat-${g.store}-${crc(title)}`;
         return `<div class="leaf"><div class="t"><strong>${esc(title)}</strong><span class="mut">${esc(m?m[1]+"-"+m[2]+"-"+m[3]:"")} · ${g.files.length} صفحات · 👁 ${views[key]||0}</span></div>
           <span class="pill ${age>21?"old":"live"}">${age>21?"مخبي (قديم)":"ظاهر"}</span>
           <button class="btn ghost small" data-del="${esc(g.store+"/"+g.name)}">حذف</button></div>`}).join("")+"</div>"}).join("");
@@ -345,7 +347,7 @@ async function loadStats(){
   $("#dau").innerHTML=barRows(dau);$("#stores").innerHTML=barRows(st,"g");
   if(cfg.tok&&!tree.length)await loadCats();
   const groups=[...new Set(tree.map(f=>f.path.split("/")).filter(p=>p.length===3).map(p=>p[0]+"/"+p[1]))];
-  const ck=groups.map(g=>{const [s,n]=g.split("/");const t=n.replace(/^\d{4}-\d{1,2}-\d{1,2}\s*/,"").trim();return[name(s)+": "+t,`cat-${s}-${crc(t)}`]});
+  const ck=groups.map(g=>{const [s,n]=g.split("/");const t=catTitle(n);return[name(s)+": "+t,`cat-${s}-${crc(t)}`]});
   const cc=await counts(ck.map(x=>x[1]));
   $("#cats").innerHTML=ck.length?barRows(ck.map(([l,k])=>[l,cc[k]||0]).sort((a,b)=>b[1]-a[1]).slice(0,15)):'<div class="empty">زيد الـ Token فالإعدادات باش تبان الكتالوجات.</div>';
   $("#sHead").textContent="الإحصائيات";
