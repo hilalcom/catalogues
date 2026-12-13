@@ -84,6 +84,8 @@ main{padding:20px max(5vw,16px) 60px;max-width:1240px;margin:auto}
     <input id="cTitle" maxlength="60" placeholder="إلا خليتيه خاوي: «عروض 5 دجنبر»" autocomplete="off">
     <label for="cDate">تاريخ بداية العرض</label>
     <input id="cDate" type="date" required>
+    <label for="cDates">📅 التواريخ ديال العرض (كتبان فالتطبيق فوق الكتالوج)</label>
+    <input id="cDates" maxlength="60" placeholder="مثلا: من 17 إلى 23 دجنبر 2026" autocomplete="off">
     <label>الصور <span class="mut">(كيترتبو بالسمية ديالهم: 1، 2، 3…)</span></label>
     <div class="drop" id="drop" tabindex="0">📄 ضغط هنا باش تختار الصور، ولا جرهم لهنا
       <input id="cFiles" type="file" accept="image/*" multiple hidden>
@@ -219,7 +221,7 @@ const crc=s=>{let c=0xFFFFFFFF;for(const b of new TextEncoder().encode(s))c=CT[(
 async function count(key){try{const r=await fetch(`https://abacus.jasoncameron.dev/get/${NS}/${key}`);if(!r.ok)return 0;return(await r.json()).value||0}catch(e){return 0}}
 async function counts(keys){const out={};let i=0;const work=async()=>{while(i<keys.length){const k=keys[i++];out[k]=await count(k)}};await Promise.all([...Array(6)].map(work));return out}
 const MONTHS=["يناير","فبراير","مارس","أبريل","ماي","يونيو","يوليوز","غشت","شتنبر","أكتوبر","نونبر","دجنبر"];
-const catTitle=n=>{const m=n.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s*(.*)$/);if(!m)return n;return m[4].trim()||`عروض ${+m[3]} ${MONTHS[+m[2]-1]}`};
+const catTitle=n=>{const m=n.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s*(.*)$/);if(!m)return n.split(" | ")[0];return m[4].split(" | ")[0].trim()||`عروض ${+m[3]} ${MONTHS[+m[2]-1]}`};
 const safe=s=>s.toLowerCase().replace(/[^a-z0-9-]/g,"-").slice(0,48);
 
 // ------------------------------------------------------------ catalogues
@@ -251,7 +253,7 @@ function startEdit(folder){
   const [st,n]=folder.split("/");const m=n.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s*(.*)$/);
   editing=folder;sel.value=st;
   $("#cDate").value=m?`${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`:today();
-  $("#cTitle").value=m?m[4]:n;
+  $("#cTitle").value=(m?m[4]:n).split(" | ")[0].trim();$("#cDates").value=((m?m[4]:n).split(" | ")[1]||"").trim();
   pages=tree.filter(f=>f.path.startsWith(folder+"/")&&/\.(jpe?g|png|webp)$/i.test(f.path))
     .sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true})).map(f=>({sha:f.sha,url:raw(f.path)}));
   drawThumbs();
@@ -260,18 +262,18 @@ function startEdit(folder){
   toast("بدل العنوان ولا التاريخ ولا المتجر، زيد ولا حيد ولا رتب الصفحات، ومن بعد «حفظ التعديلات»");
 }
 function stopEdit(){
-  editing=null;pages=[];drawThumbs();$("#cTitle").value="";$("#cDate").value=today();
+  editing=null;pages=[];drawThumbs();$("#cTitle").value="";$("#cDates").value="";$("#cDate").value=today();
   $("#cHead").textContent="زيد كتالوج جديد";$("#cSend").textContent="نشر الكتالوج";$("#cCancel").hidden=true;
 }
 $("#cCancel").onclick=stopEdit;
 
 $("#catForm").onsubmit=async e=>{
   e.preventDefault();const btn=$("#cSend");
-  const st=sel.value,title=$("#cTitle").value.trim().replace(/[\/\\]/g,"-"),date=$("#cDate").value;
+  const st=sel.value,title=$("#cTitle").value.trim().replace(/[\/\\|]/g,"-"),date=$("#cDate").value,dates=($("#cDates")?.value||"").trim().replace(/[\/\\|]/g,"-");
   if(!date)return toast("اختار التاريخ");if(!pages.length)return toast("زيد على الأقل صورة وحدة");
   btn.disabled=true;
   try{
-    const folder=title?`${st}/${date} ${title}`:`${st}/${date}`,byPath=new Map();
+    const nm=(title+(dates?" | "+dates:"")).trim();const folder=nm?`${st}/${date} ${nm}`:`${st}/${date}`,byPath=new Map();
     // when editing: remove every picture of the old leaflet, then write the new list (same path wins)
     if(editing)for(const f of tree.filter(f=>f.path.startsWith(editing+"/")))byPath.set(f.path,{path:f.path,mode:"100644",type:"blob",sha:null});
     for(let i=0;i<pages.length;i++){btn.textContent=`كنطلع الصفحة ${i+1}/${pages.length}…`;
@@ -300,7 +302,7 @@ async function loadCats(){
       return `<div class="store"><h3>${esc(ar)} <span class="mut">(${gs.length})</span></h3>`+gs.map(g=>{
         const m=g.name.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s*(.*)$/);const d=m?new Date(+m[1],m[2]-1,+m[3]):null;const age=d?Math.round((now-d)/864e5):0;
         const title=catTitle(g.name);const key=`cat-${g.store}-${crc(title)}`;
-        return `<div class="leaf"><div class="t"><strong>${esc(title)}</strong><span class="mut">${esc(m?m[1]+"-"+m[2]+"-"+m[3]:"")} · ${g.files.length} صفحات · 👁 ${views[key]||0}</span></div>
+        return `<div class="leaf"><div class="t"><strong>${esc(title)}</strong><span class="mut">${esc(dts?"📅 "+dts:(m?m[1]+"-"+m[2]+"-"+m[3]:""))} · ${g.files.length} صفحات · 👁 ${views[key]||0}</span></div>
           <span class="pill ${age>21?"old":"live"}">${age>21?"مخبي (قديم)":"ظاهر"}</span>
           <button class="btn ghost small" data-edit="${esc(g.store+"/"+g.name)}">✏️ تعديل</button>
           <button class="btn ghost small" data-del="${esc(g.store+"/"+g.name)}">حذف</button></div>`}).join("")+"</div>"}).join("");
