@@ -319,7 +319,7 @@ $("#cReload").onclick=loadCats;
 // ------------------------------------------------------------ admin alerts (official sites that did not give a recent catalogue)
 async function loadAlerts(){
   const d=new Date(),day=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
-  const auto=[["bim","بيم"],["marjane","مرجان"]];
+  const auto=[["bim","بيم"],["marjane","مرجان"],["marjanemarket","مرجان ماركت"]];
   const c=await counts(auto.flatMap(([id])=>[`auto-ok-${id}-${day}`,`auto-bad-${id}-${day}`]));
   const bad=auto.filter(([id])=>{const b=c[`auto-bad-${id}-${day}`]||0,o=c[`auto-ok-${id}-${day}`]||0;return b>=2&&b>o});
   const box=$("#alerts");
